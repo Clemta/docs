@@ -199,6 +199,12 @@ hear the outcome as [`service_order.renewal_canceled`](/api-reference/webhooks/s
 A one-time order already in fulfilment cannot be reversed and is refused with
 `409`.
 
+Clemta can also lock the cancellation of an order, for example once it has been
+submitted to the state. The order then has `cancellation_locked` and
+`cancellation_lock_reason`, and a cancel or a renewal cancellation request is
+refused with `409` and the reason in `detail`. No webhook is sent when an order
+is locked or unlocked. You can still decline a quote.
+
 ## Recurring services
 
 A product's `interval` is `one_time`, `monthly`, or `yearly`. A recurring order

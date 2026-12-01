@@ -499,7 +499,7 @@ paths:
         - Service orders
       operationId: cancelServiceOrder
       summary: Cancel a service order
-      description: 'Cancels an order still in `received` and credits back what you were billed. An order already in fulfilment cannot be reversed, but an ACTIVE RECURRING one takes a cancellation REQUEST instead: the call stamps `renewal_cancel_requested_at` and Clemta decides. Renewals keep billing until the request is approved. On approval the service runs to the end of the current period (`renewal_ends_at`) and is not billed again - except a product billed in arrears, whose running period still bills at its end, since it was served. You hear the outcome as `service_order.renewal_canceled` or `service_order.renewal_cancel_denied`. Fulfilment status is untouched. Cancelling again while a request is pending or decided is a no-op. A one-time order in fulfilment is refused with 409.'
+      description: 'Cancels an order still in `received` and credits back what you were billed. An order already in fulfilment cannot be reversed, but an ACTIVE RECURRING one takes a cancellation REQUEST instead: the call stamps `renewal_cancel_requested_at` and Clemta decides. Renewals keep billing until the request is approved. On approval the service runs to the end of the current period (`renewal_ends_at`) and is not billed again - except a product billed in arrears, whose running period still bills at its end, since it was served. You hear the outcome as `service_order.renewal_canceled` or `service_order.renewal_cancel_denied`. Fulfilment status is untouched. Cancelling again while a request is pending or decided is a no-op. A one-time order in fulfilment is refused with 409. An order with `cancellation_locked` is refused with 409 too, with the reason in `detail`. The lock does not stop you from declining a quote.'
       parameters:
         - $ref: '#/components/parameters/CompanyId'
         - $ref: '#/components/parameters/ServiceOrderId'
@@ -3624,6 +3624,13 @@ components:
           type: string
           format: date-time
           description: The period end the service runs to after a renewal cancel. An arrears product still bills this period at that moment, then stops.
+        cancellation_locked:
+          type: boolean
+          description: True when Clemta has locked the cancellation of this order. A cancel request is refused with 409 while it is locked. Absent when not locked.
+        cancellation_lock_reason:
+          type: string
+          description: Why the cancellation is locked. Present with `cancellation_locked`.
+          example: This order has already been submitted to the state, so it can no longer be canceled.
         canceled_at:
           type: string
           format: date-time
