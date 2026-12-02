@@ -189,6 +189,12 @@ stateDiagram-v2
 | `cancelled` | Stopped or refunded. |
 | `dissolved` | The dissolution order completed: terminal. Recurring services stopped renewing, open requirements were closed, nothing further can be ordered. `dissolved_at` carries the moment, and [`company.dissolved`](/api-reference/webhooks/company-dissolved) announced it once. |
 
+<Warning>
+Dissolution cannot be undone through the API. A `dissolved` company stays
+dissolved even if the dissolution order is later reopened. If a company was
+dissolved by mistake, contact support.
+</Warning>
+
 `stage` values: `preparing_documents`,
 `documents_generated`, `signature_requested`, `submitted_to_state`,
 `name_conflict`, `incorporated`, `closed`. Each change fires

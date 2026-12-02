@@ -2201,7 +2201,7 @@ webhooks:
         - Webhooks
       operationId: onCompanyDissolved
       summary: The company was dissolved
-      description: Sent exactly once, when a dissolution order completes and the company reaches its terminal `dissolved` status. Every recurring service on the company stops renewing at that moment, open requirements are closed, and nothing further can be ordered to it. The request body is the `event` resource, whose `data.object` is the company as of the dissolution. Verify the `Clemta-Webhook-Signature` header before trusting the payload, and respond with any 2xx to acknowledge.
+      description: Sent exactly once, when a dissolution order completes and the company reaches its terminal `dissolved` status. Every recurring service on the company stops renewing at that moment, open requirements are closed, and nothing further can be ordered to it. The request body is the `event` resource, whose `data.object` is the company as of the dissolution. Dissolution cannot be undone: the company stays `dissolved` even if the dissolution order is later reopened, and a company dissolved by mistake needs support. Verify the `Clemta-Webhook-Signature` header before trusting the payload, and respond with any 2xx to acknowledge.
       requestBody:
         required: true
         content:
