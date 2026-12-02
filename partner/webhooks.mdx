@@ -48,6 +48,24 @@ guessing. The full catalog:
 | [`calendar.reminder`](/api-reference/webhooks/calendar-reminder) | A compliance deadline is approaching (once per reminder point). No mail is sent to your customer - relay it under your own brand. Payload: the calendar event with `due_at` and the `remind_at` that fired. |
 | [`invoice.finalized`](/api-reference/webhooks/invoice-finalized) | A month-end invoice was issued. |
 
+### Handling what you do not recognize
+
+The catalog grows without a new version. Within the version you pin, we can add
+new event types, new fields on the event and on `data.object`, and new values to
+an enum such as a status. None of these is a breaking change, so write your
+handler to:
+
+- **Acknowledge an event type you do not handle** with a `2xx` and ignore it.
+  Answering an error makes us retry it, and an endpoint that keeps failing is
+  disabled.
+- **Ignore a field you do not recognize.** Do not reject a payload for an extra
+  key.
+- **Treat an enum value you do not recognize as "other"**, not as an error.
+  A new status reaches you on the same event type as the ones you know.
+
+An endpoint subscribed to specific types receives only those, so a new type
+reaches only endpoints subscribed to all events.
+
 ## Delivery and retries
 
 - A failed delivery is **retried up to 20 times with jittered exponential
@@ -215,6 +233,20 @@ endpoint has none, at the webhook version set for your workspace. So
 versions restructure the same resource, and you can move one endpoint to a new
 version while the others stay put. See [Versioning](/partner/versioning) for
 how this relates to the version your API calls resolve to.
+
+Every delivery says which version it was rendered at, twice: in the event's
+`api_version` field and in the `Clemta-Version` header, the same header the API
+echoes on a response.
+
+```
+Clemta-Version: 2026-08-13
+```
+
+When that version is deprecated, the delivery also carries the `Deprecation`,
+`Sunset` and `Link` headers an API response on it carries (see
+[Deprecation and sunset](/partner/versioning#deprecation-and-sunset)), so you
+can alert on them in your webhook handler. Move the endpoint to a newer version
+before the sunset date.
 
 ## Managing endpoints
 

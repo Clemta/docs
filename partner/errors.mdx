@@ -7,6 +7,8 @@ description: "Every error the Clemta Partner API returns, what it means, and how
 
 Every error the Clemta Partner API returns is a JSON body carrying a stable machine-readable `code`. Branch on `code` (never on `detail`, whose wording may change). The `type` field of every response links straight back to its section on this page. Validation failures additionally carry an `errors` array naming every violating field.
 
+New codes can be added without a new API version. Handle a `code` you do not recognize as a generic failure of its HTTP status.
+
 **Did a failed write create anything?** A `4xx` on a company or service order create means nothing was created, with two exceptions listed under [Which failures created nothing](/partner/idempotency#which-failures-created-nothing). After a `5xx`, a timeout or a dropped connection the outcome is unknown. See [Finding a lost request](/partner/idempotency#finding-a-lost-request).
 
 | Code | Status | Meaning |

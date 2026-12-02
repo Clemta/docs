@@ -25,8 +25,8 @@ you can always confirm which contract answered you.
 
 ## What a version pins
 
-A dated version pins the request and response shapes and the set of error
-codes. When a new version renames or restructures a field, the old version
+A dated version pins the request and response shapes, the webhook payload
+shapes and the meaning of each error code. When a new version renames or restructures a field, the old version
 still answers with the old shape. Your integration does not have to move until
 you choose to.
 
@@ -34,26 +34,118 @@ An unknown version is rejected with `invalid_api_version`. Use a date the
 [API versions](/partner/versions) page lists, or omit the header to run on your
 account default.
 
+## What can change without a new version
+
+A version pins what exists, not everything that may be added. These ship under
+the version you already pin, announced in the [Changelog](/partner/changelog):
+
+- New endpoints, and new optional request parameters.
+- New fields in a response or an event payload.
+- New values in an enum, such as a status or a requirement kind.
+- New event types.
+- New error `code` values.
+
+Build your integration to tolerate them:
+
+- Ignore a response or payload field you do not recognize.
+- Treat an enum value you do not recognize as "other", not as an error.
+- Acknowledge an event type you do not handle with a `2xx` and ignore it.
+- Handle an error `code` you do not recognize as a generic failure of its HTTP
+  status. See [Errors](/partner/errors).
+
+Removing or renaming a field, changing its type or meaning, making an optional
+parameter required, and changing what an existing value means are breaking, and
+only ever ship as a new version.
+
 ## Deprecation and sunset
 
 A version can be deprecated once a newer one supersedes it. It keeps answering
-until a published sunset date, but every response on it carries two headers:
+until a published sunset date, and every response on it carries these headers:
 
-- `Deprecation` marks the version as deprecated.
+- `Deprecation` marks the version as deprecated, with the date it was
+  deprecated.
 - `Sunset` is the date after which it may stop answering.
+- `Link` points at the migration guide (`rel="deprecation"` and
+  `rel="sunset"`).
 
+```
+Deprecation: @1786579200
+Sunset: Sat, 13 Feb 2027 00:00:00 GMT
+Link: <https://docs.clemta.com/partner/versioning>; rel="deprecation"
+```
+
+Webhook deliveries rendered at a deprecated version carry the same headers.
 You can detect this from traffic alone, without polling the docs. The
 [API versions](/partner/versions) page lists any deprecation schedule.
 Move to the current version before the sunset date to avoid disruption.
 
+### Deprecation policy
+
+- **Notice.** A version is deprecated at least **6 months** before its sunset
+  date. The deprecation is announced in the [Changelog](/partner/changelog) and
+  on the [API versions](/partner/versions) page, and from then on every
+  response and delivery on it carries the headers above.
+- **No silent changes.** A deprecated version keeps its request, response and
+  webhook shapes until its sunset. Only security fixes change its behavior.
+- **A guide for every breaking version.** Each new version that breaks a shape
+  ships with a migration guide, linked from the `Link` header.
+
+### Migration guide template
+
+Every migration guide follows this structure, so you know where to look:
+
+1. **Summary** - the old version, the new version, the sunset date of the old
+   one.
+2. **Who is affected** - the endpoints, resources and event types whose shape
+   changed. If you use none of them, moving is only a change of the version you
+   send.
+3. **Changes** - one entry per breaking change: what it was, what it is now, a
+   before and after example, and what to change in your code.
+4. **Webhooks** - how each change affects event payloads, and the order to move
+   in: pin one endpoint to the new version, verify, then move the rest.
+5. **Rollout** - send `Clemta-Version` with the new date on a few requests and
+   in test mode, then change your account default and your webhook version.
+6. **Rollback** - until the sunset date, set the old version back as your
+   default.
+
+### How changes are announced in the Changelog
+
+Each entry is grouped under the version it ships in and labelled:
+
+- **Breaking** - only in a new dated version. Names the version, what changed,
+  and links its migration guide.
+- **Deprecation** - names the deprecated version, its sunset date and its
+  successor, and links the migration guide.
+- Everything else ships under the version you already pin and is listed
+  without a label, grouped by resource.
+
+```mdx
+<Update label="2027-02-13" tags={["Breaking"]}>
+**Breaking** - `company.address` is split into `registered_address` and
+`mailing_address`. [Migration guide](/partner/migrations/2027-02-13).
+
+**Deprecation** - `2026-08-13` is deprecated and sunsets on 2027-08-13. Move to
+`2027-02-13`.
+</Update>
+```
+
 ## Webhooks are versioned too
 
-The events we deliver to your endpoint are versioned the same way. Each delivery
-is rendered at the webhook version set for your workspace, so a payload keeps its
-shape even as newer API versions restructure the same resource. The event's
-`data.object` therefore matches the version you integrated against, not
-necessarily the latest one. Set your webhook version in the dashboard. Until you
-set one, deliveries render at the latest version.
+The events we deliver to your endpoint are versioned the same way, so a payload
+keeps its shape even as newer API versions restructure the same resource. Each
+delivery is rendered at:
+
+1. The version **pinned on the endpoint**, if it has one.
+2. Otherwise the **webhook version set for your workspace**.
+3. Otherwise the latest version.
+
+Pinning per endpoint lets you move one consumer to a new version while the
+others stay put. Set the workspace webhook version and each endpoint's pin in
+the dashboard. See [Webhooks](/partner/webhooks#payload-versioning).
+
+Every delivery names its version in the event's `api_version` field and in the
+`Clemta-Version` header. The same field on [`GET /events`](/api-reference/list-events)
+carries the version your request resolved to.
 
 ## Downloading the spec
 
