@@ -1,7 +1,7 @@
 ---
 title: "Sandbox"
 description: "Test mode end to end: test keys, simulating what Clemta would do, a clock you can move to rehearse renewals and deadlines, and deleting test data to start over."
-keywords: ['sandbox', 'test mode', 'simulate', 'test clock', 'clock', 'renewal', 'clmt_test', 'delete test data', 'reset']
+keywords: ['sandbox', 'test mode', 'simulate', 'trigger events', 'webhook testing', 'test clock', 'clock', 'renewal', 'clmt_test', 'delete test data', 'reset']
 ---
 
 A `clmt_test_` key runs against the sandbox. Every endpoint works, every event
@@ -31,9 +31,60 @@ curl -X POST https://api.clemta.com/v1/sandbox/companies/cmp_.../simulate \
   -d '{"event": "company.ein.assigned", "ein": "12-3456789"}'
 ```
 
-The full list of simulable events and their fields is in
-[the event table](/partner/concepts#modes-and-the-sandbox). A live key is
-refused with [`test_mode_only`](/partner/errors#test_mode_only).
+A live key is refused with [`test_mode_only`](/partner/errors#test_mode_only).
+
+## Triggering every event
+
+Every [webhook event](/partner/webhooks) can be produced in test mode. Some
+fire from the ordinary API, exactly as they do live. The rest are things only
+Clemta does, and `simulate` does them for you. In the table, `simulate` means
+`POST /sandbox/companies/{id}/simulate` with that `event` and the fields
+named.
+
+| Event | How to trigger it with a test key |
+|---|---|
+| [`company.created`](/api-reference/webhooks/company-created) | `POST /companies`. |
+| [`company.status.changed`](/api-reference/webhooks/company-status-changed) | `simulate` with `status`. The first move to `active` also fires `company.incorporated`. |
+| [`company.verified`](/api-reference/webhooks/company-verified) | `simulate` `company.verified`, or the last owner's identity document arriving (see `company.document.received`). |
+| [`company.name.changed`](/api-reference/webhooks/company-name-changed) | `simulate` with `name`. |
+| [`company.ein.assigned`](/api-reference/webhooks/company-ein-assigned) | `simulate` with `ein`. Fires once. A second EIN updates the field without firing again. |
+| [`company.incorporated`](/api-reference/webhooks/company-incorporated) | `simulate` `company.incorporated`. Fires once per company. |
+| [`company.onboarding.completed`](/api-reference/webhooks/company-onboarding-completed) | `simulate` `company.incorporated` (or `company.status.changed` to `active`) on a company created with `pre_existing: true`. A pre-existing company fires this instead of `company.incorporated`. |
+| [`company.document.received`](/api-reference/webhooks/company-document-received) | Create a company with an individual owner and no `passport`. Then fulfill the owner's `document` requirement, passing an `identity_document` upload to `POST /requirements/{id}/fulfill` or through a hosted link. This also fires `requirement.fulfilled`. |
+| [`company.updated`](/api-reference/webhooks/company-updated) | `POST /companies/{id}` changing a field, such as `time_zone`. A change to `metadata` alone fires nothing. |
+| [`company.entitlements.changed`](/api-reference/webhooks/company-entitlements-changed) | `simulate` with `entitlements`. |
+| [`tax_filing.created`](/api-reference/webhooks/tax-filing-created) | `simulate` with `tax_filing`. |
+| [`tax_filing.status.changed`](/api-reference/webhooks/tax-filing-status-changed) | `simulate` with `tax_filing` (`status`, `progress`). |
+| [`service_order.status.changed`](/api-reference/webhooks/service-order-status-changed) | `simulate` with `order` and `step`. Add `form_required` to open a `form` requirement, or `completed` for the final step. |
+| [`service_order.completed`](/api-reference/webhooks/service-order-completed) | `simulate` with `order`. |
+| [`service_order.updated`](/api-reference/webhooks/service-order-updated) | `simulate` with `order` and `outcome`, on a completed order. |
+| [`company.dissolved`](/api-reference/webhooks/company-dissolved) | `simulate` with `order`, a test order of the dissolution product. The order completes, which also fires `service_order.completed` and `company.status.changed`. Fires once per company. |
+| [`service_order.quoted`](/api-reference/webhooks/service-order-quoted) | `simulate` with `order` and `amount`, on an order of a quote-priced product. `expires_at` sets when the quote lapses. |
+| [`service_order.renewal_canceled`](/api-reference/webhooks/service-order-renewal-canceled) | Request the cancellation of a recurring test order with `DELETE /companies/{id}/service-orders/{id}`, then `simulate` with `order`. |
+| [`service_order.renewal_cancel_denied`](/api-reference/webhooks/service-order-renewal-cancel-denied) | As above, then `simulate` `service_order.renewal_cancel_denied` with `order`. |
+| [`requirement.created`](/api-reference/webhooks/requirement-created) | `simulate` with `requirement_type` `information` (the default, with `message`) or `signature` (with `signers`). Creating a company with an owner who has no document, or a `form_required` step, opens one too. |
+| [`requirement.fulfilled`](/api-reference/webhooks/requirement-fulfilled) | `POST /requirements/{id}/fulfill` on an open test requirement, or completing every signer of a test signature. |
+| [`requirement.canceled`](/api-reference/webhooks/requirement-canceled) | `simulate` with `requirement` and an optional `reason`. This withdraws the ask the way Clemta does and records `cancel_reason`. Moving an order off a form step also cancels its open `form` requirement, without a reason. |
+| [`requirement.signature.viewed`](/api-reference/webhooks/requirement-signature-viewed) | `simulate` `requirement.created` with `requirement_type: signature`. Then create a session with `POST /companies/{id}/signing-sessions` and open its link. The hosted page calls `POST /signing-links/{token}/view` when it loads, and you can call it yourself. Fires once per signer. |
+| [`requirement.signature.signed`](/api-reference/webhooks/requirement-signature-signed) | As above, then complete the signer with `POST /signing-links/{token}/complete`, the test-mode stand-in for the signing provider. Fires once per signer. The last signer also fires `requirement.fulfilled`. |
+| [`file.created`](/api-reference/webhooks/file-created) | `simulate` with an optional `file_name`. A placeholder PDF is served from the file's content endpoint. |
+| [`calendar.reminder`](/api-reference/webhooks/calendar-reminder) | Add an event to the test company with `POST /companies/{id}/calendar` and `remind_before_days`. Then `simulate` with `calendar_event` and an optional `remind_at` (the earliest point by default). Each point fires once. |
+| [`invoice.finalized`](/api-reference/webhooks/invoice-finalized) | `simulate` `invoice.finalized`. The invoice covers the company's test orders. |
+
+Once-only events keep their rule in the sandbox. A repeat answers `200` with
+the company and sends nothing. This holds for `company.incorporated`,
+`company.ein.assigned`, `company.dissolved`, each `calendar.reminder` point,
+and `service_order.completed` until the order reopens.
+
+### Known limitations
+
+- A test company has no compliance calendar, so `calendar.reminder` can be
+  rehearsed only with events you add yourself, not with annual report or tax
+  deadlines.
+- A test signature has no signing provider behind it, so a signer cannot
+  decline and a declined signature cannot be rehearsed. To rehearse a
+  signature ask that ends without being signed, withdraw it with
+  `requirement.canceled`.
 
 ## The test clock
 

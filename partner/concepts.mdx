@@ -75,6 +75,12 @@ flowchart LR
 | [`file.created`](/api-reference/webhooks/file-created) | `file_name` | a placeholder PDF is served from the content endpoint |
 | [`requirement.created`](/api-reference/webhooks/requirement-created) | `message` | an `information` ask from Clemta |
 | [`invoice.finalized`](/api-reference/webhooks/invoice-finalized) | - | a finalized invoice covering the company's test orders |
+| [`company.dissolved`](/api-reference/webhooks/company-dissolved) | `order` | completes a dissolution order, which closes the company. Fires once |
+| [`requirement.canceled`](/api-reference/webhooks/requirement-canceled) | `requirement`, `reason` | withdraws an open ask the way Clemta does, with its `cancel_reason` |
+| [`calendar.reminder`](/api-reference/webhooks/calendar-reminder) | `calendar_event`, `remind_at` | fires one reminder point of an event you added. Each point fires once |
+
+How to produce every event in test mode, including the ones the ordinary API
+fires, is in [the sandbox guide](/partner/sandbox#triggering-every-event).
 
 ## The one design rule
 

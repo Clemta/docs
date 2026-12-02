@@ -23,6 +23,9 @@ Latest changes under this version, none of them breaking:
 **Requirements**
 - A `form` requirement is withdrawn (`requirement.canceled`) when its order moves past the step that needed it.
 
+**Sandbox**
+- `simulate` can produce `company.dissolved` (with `order`, a dissolution order), `requirement.canceled` (with `requirement` and `reason`) and `calendar.reminder` (with `calendar_event` and `remind_at`). Every event can now be produced in test mode. See [Triggering every event](/partner/sandbox#triggering-every-event).
+
 **Service orders**
 - Clemta can lock the cancellation of an order. The order then carries `cancellation_locked` and `cancellation_lock_reason`. See [Cancelling](/partner/service-orders#cancelling).
 

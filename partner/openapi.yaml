@@ -5818,6 +5818,7 @@ components:
             - company.name.changed
             - company.ein.assigned
             - company.entitlements.changed
+            - company.dissolved
             - service_order.status.changed
             - service_order.completed
             - service_order.quoted
@@ -5828,8 +5829,10 @@ components:
             - tax_filing.status.changed
             - file.created
             - requirement.created
+            - requirement.canceled
             - invoice.finalized
-          description: 'The event to produce. Events with a once-only rule keep it here too: `company.incorporated` fires the first time only. A bounce through `company.status.changed` back to `active` fires `status.changed` and not `incorporated` again.'
+            - calendar.reminder
+          description: 'The event to produce. Events with a once-only rule keep it here too: `company.incorporated` fires the first time only. A bounce through `company.status.changed` back to `active` fires `status.changed` and not `incorporated` again; `company.dissolved` fires once per company; and `calendar.reminder` fires once per reminder point. A repeat answers 200 with the company and sends nothing.'
         status:
           type: string
           enum:
@@ -5850,7 +5853,7 @@ components:
         order:
           type: string
           pattern: ^so_[0-9A-Za-z]{22}$
-          description: For `service_order.*` - the test order on this company.
+          description: For `service_order.*` - the test order on this company. For `company.dissolved` - the company's test order of a dissolution product (one whose completion closes the company); the order is completed the way operations complete it, which fires `service_order.completed`, then `company.status.changed` and `company.dissolved`.
         step:
           type: string
           maxLength: 100
@@ -5869,7 +5872,12 @@ components:
         currency:
           type: string
           maxLength: 3
-          description: For `service_order.quoted` - the quote's ISO currency. Defaults to the order's, else `usd`.
+          deprecated: true
+          description: 'Billing is in `usd` only, so a simulated quote is always in `usd`. Kept for compatibility: omit it or send `usd` (in any case). Any other currency answers 400.'
+        expires_at:
+          type: string
+          format: date-time
+          description: 'For `service_order.quoted`: when the test quote lapses. Any future moment within 30 days, so an expiry can be rehearsed within minutes (live quotes always stand 30 days). Defaults to 30 days. Quote expiry runs on real time, not the simulation clock. After it, accepting the quote answers 400 and charges nothing.'
         outcome:
           type: string
           maxLength: 100
@@ -5904,6 +5912,22 @@ components:
         sequential:
           type: boolean
           description: 'For `requirement.created` with `requirement_type: signature` - make the signers sign in roster order (each waits for the one before). Off by default (everyone can sign in parallel).'
+        requirement:
+          type: string
+          pattern: ^rqmt_[0-9A-Za-z]{22}$
+          description: For `requirement.canceled` - the open test requirement on this company to withdraw, the way operations withdraw an ask they no longer need. An owner's identity document cannot be withdrawn (the company's formation waits on it).
+        reason:
+          type: string
+          maxLength: 500
+          description: For `requirement.canceled` - the `cancel_reason` recorded on the requirement, in words safe to show your client. Defaults to the text operations use when they give none.
+        calendar_event:
+          type: string
+          pattern: ^cal_[0-9A-Za-z]{22}$
+          description: For `calendar.reminder` - a calendar event you added to this test company (`POST /companies/{companyID}/calendar`) with at least one reminder point (`remind_before_days`) and a `due_at` still ahead. A test company has no compliance calendar, so only your own events can be rehearsed.
+        remind_at:
+          type: string
+          format: date-time
+          description: For `calendar.reminder` - which of the event's `remind_at` points fires. Defaults to the earliest. Each point fires once, as it does live.
     Clock:
       type: object
       required:
