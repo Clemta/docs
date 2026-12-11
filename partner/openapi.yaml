@@ -461,7 +461,7 @@ paths:
         - Service orders
       operationId: updateServiceOrder
       summary: Upgrade a service order's options
-      description: Changes an in-flight order's variant choices and bills you the price DIFFERENCE - for example moving an `ein` order's `processing` from `standard` to `expedited` after the fact. Only upgrades are accepted (the new choice must not price below the current one), the order must not be completed or canceled, and the product's `available_when` must still hold for the company as it stands now - an ein upgrade is refused once the company's EIN is recorded. One upgrade may stand at a time. Choices that add a companion service attach it automatically.
+      description: Changes an in-flight order's variant choices and bills you the price DIFFERENCE - for example moving a `trademark_registration` order's `classes` from `one` to `two` after the fact. Only upgrades are accepted (the new choice must not price below the current one), the order must not be completed or canceled, and the product's `available_when` must still hold for the company as it stands now. An option marked `fixed` in the catalog cannot change this way. One upgrade may stand at a time. Choices that add a companion service attach it automatically.
       parameters:
         - $ref: '#/components/parameters/CompanyId'
         - $ref: '#/components/parameters/ServiceOrderId'

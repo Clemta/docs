@@ -174,9 +174,9 @@ never carry a required option.
 ## Upgrading options
 
 `POST .../service-orders/{id}` with a new `options` set changes an in-flight
-order's variant choices and bills you the price **difference** - moving an
-`ein` order's `processing` from `standard` to `expedited` after the fact, for
-example. Only upgrades are accepted (the new choice must not price below the
+order's variant choices and bills you the price **difference** - moving a
+`trademark_registration` order's `classes` from `one` to `two` after the fact,
+for example. Only upgrades are accepted (the new choice must not price below the
 current one), the order must not be `completed` or `canceled`, the product's
 `available_when` must still hold for the company as it stands now, and one
 upgrade may stand at a time. An option marked `fixed` in the catalog cannot
